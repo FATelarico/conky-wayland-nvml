@@ -101,6 +101,33 @@ static std::string nvml_error_string(nvmlReturn_t ret) {
   return fmt::format("NVML error code {}", static_cast<int>(ret));
 }
 
+// Resolve optional entry points on the real driver, not the bundled stub:
+// the stub prints a diagnostic every time a missing symbol is called.
+template <typename Function>
+static Function nvml_optional_symbol(const char* name) {
+  void* handle = nvml_driver();
+  if (handle == nullptr) { return nullptr; }
+  return reinterpret_cast<Function>(dlsym(handle, name));
+}
+
+#if defined(nvmlTemperature_v1)
+static auto nvml_temperature_v() {
+  static const auto function =
+      nvml_optional_symbol<decltype(&nvmlDeviceGetTemperatureV)>(
+          "nvmlDeviceGetTemperatureV");
+  return function;
+}
+#endif
+
+#if defined(nvmlTemperature_v1) && defined(nvmlMarginTemperature_v1)
+static auto nvml_margin_temperature() {
+  static const auto function =
+      nvml_optional_symbol<decltype(&nvmlDeviceGetMarginTemperature)>(
+          "nvmlDeviceGetMarginTemperature");
+  return function;
+}
+#endif
+
 void init_nvml() {
   // Only attempt initialization once: a failed nvmlInit must not be retried on
   // every query, or the NVML stub re-prints its loader banner each tick.
@@ -269,7 +296,13 @@ void Device::query_max_temps() {
   // declared by newer NVML headers. Older redists (e.g. ppc64le 12.9.79) lack
   // them, so feature-detect via the struct version macros and fall back to the
   // absolute thresholds otherwise.
-#if 0 // Local build: use legacy NVML temperature API
+#if defined(nvmlTemperature_v1) && defined(nvmlMarginTemperature_v1)
+  const auto get_temperature = nvml_temperature_v();
+  const auto get_margin = nvml_margin_temperature();
+  if (get_temperature == nullptr || get_margin == nullptr) {
+    this->query_temp_thresholds();
+    return;
+  }
   // Preferred path (Ada and later): current temp + margin + per-domain TLIMITs.
   nvmlTemperature_t query_temp = {
       .version = nvmlTemperature_v1,
@@ -277,14 +310,14 @@ void Device::query_max_temps() {
   };
   nvmlMarginTemperature_t query_margin = {.version = nvmlMarginTemperature_v1};
 
-  auto temp_ret = nvmlDeviceGetTemperatureV(this->device, &query_temp);
-  auto margin_ret = nvmlDeviceGetMarginTemperature(this->device, &query_margin);
+  auto temp_ret = get_temperature(this->device, &query_temp);
+  auto margin_ret = get_margin(this->device, &query_margin);
   if (temp_ret != NVML_SUCCESS || margin_ret != NVML_SUCCESS) {
     // Pre-Ada GPUs (e.g. Turing) don't expose margin/TLIMIT values. Fall back
     // to the absolute thresholds, which lack the mem/gpu-freq domains.
     LOG_DEBUG(
-        "Margin temperature unsupported ({}); using temperature threshold",
-        nvml_error_string(margin_ret));
+        "Versioned temperature query failed ({}); using temperature threshold",
+        nvml_error_string(temp_ret != NVML_SUCCESS ? temp_ret : margin_ret));
     this->query_temp_thresholds();
     return;
   }
@@ -514,7 +547,7 @@ Device::MemInfo Device::get_mem_info() const {
 }
 
 std::optional<int> Device::get_gpu_temp() const {
-#if 0 // Local build: use legacy NVML temperature API
+#if defined(nvmlTemperature_v1)
   // Preferred versioned query, when both the header declares it and the loaded
   // driver implements it. Otherwise fall through to the classic API below,
   // which covers old headers (compile time) and old drivers (runtime).
@@ -522,7 +555,9 @@ std::optional<int> Device::get_gpu_temp() const {
       .version = nvmlTemperature_v1,
       .sensorType = NVML_TEMPERATURE_GPU,
   };
-  if (nvmlDeviceGetTemperatureV(this->device, &query_temp) == NVML_SUCCESS) {
+  if (const auto get_temperature = nvml_temperature_v();
+      get_temperature != nullptr &&
+      get_temperature(this->device, &query_temp) == NVML_SUCCESS) {
     return query_temp.temperature;
   }
 #endif

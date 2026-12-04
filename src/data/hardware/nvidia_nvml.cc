@@ -269,7 +269,7 @@ void Device::query_max_temps() {
   // declared by newer NVML headers. Older redists (e.g. ppc64le 12.9.79) lack
   // them, so feature-detect via the struct version macros and fall back to the
   // absolute thresholds otherwise.
-#if defined(nvmlTemperature_v1) && defined(nvmlMarginTemperature_v1)
+#if 0 // Local build: use legacy NVML temperature API
   // Preferred path (Ada and later): current temp + margin + per-domain TLIMITs.
   nvmlTemperature_t query_temp = {
       .version = nvmlTemperature_v1,
@@ -514,7 +514,7 @@ Device::MemInfo Device::get_mem_info() const {
 }
 
 std::optional<int> Device::get_gpu_temp() const {
-#if defined(nvmlTemperature_v1)
+#if 0 // Local build: use legacy NVML temperature API
   // Preferred versioned query, when both the header declares it and the loaded
   // driver implements it. Otherwise fall through to the classic API below,
   // which covers old headers (compile time) and old drivers (runtime).

@@ -1,0 +1,175 @@
+-- Conky Wayland / NVML: portable single-panel example.
+-- Requires Conky 1.27.0 built with Wayland and NVIDIA NVML support.
+-- https://github.com/FATelarico/conky-wayland-nvml
+-- Copy to ~/.config/conky/conky.conf and adjust the settings below.
+-- No external polling scripts or Lua graphics extensions are required.
+
+-- User settings -------------------------------------------------------------
+
+-- nil lets the compositor choose an output. Set a connector name to pin
+-- the widget to a monitor, e.g. 'DP-1'. Inspect outputs with wayland-info.
+local monitor = nil
+
+-- Use conky --list-devices to find the GPU index or UUID and hwmon sensors.
+-- Set show_nvidia to false on a system without a supported NVIDIA GPU.
+local show_nvidia = true
+local gpu_selector = '0'
+
+-- CPU temperature is optional because hwmon mappings vary by machine.
+-- Examples: 'coretemp temp 1' (Intel), 'k10temp temp 1' (AMD).
+-- Verify the sensor before enabling it; no fixed temperature limit is assumed.
+local cpu_temperature_sensor = nil
+
+-- Default route interface, resolved when Conky parses the configuration.
+-- For a fixed interface, use its name from ip -br link, e.g. 'enp3s0'.
+-- A VPN interface can also be selected explicitly. Restart or reload after
+-- changing networks if the default-route interface changes. On systems with
+-- no default route or multiple default routes, select an interface explicitly.
+local network_interface = '$gw_iface'
+
+-- Root storage is always shown. Add optional, separately mounted file systems
+-- here. Use absolute mount paths without spaces or Conky syntax characters.
+local extra_mounts = {
+    -- '/home',
+    -- '/mnt/data',
+}
+
+-- Window and appearance -----------------------------------------------------
+
+conky.config = {
+    output_backend = 'wayland',
+    display = monitor,
+    alignment = 'top_right',
+    gap_x = 28,
+    gap_y = 48,
+    minimum_width = 320,
+    maximum_width = 320,
+    update_interval = 2.0,
+    total_run_times = 0,
+    background = false,
+    no_buffers = true,
+    cpu_avg_samples = 2,
+    net_avg_samples = 2,
+    font = 'DejaVu Sans Mono:size=10',
+    default_color = 'E3E8ED',
+
+    -- Original palette: header, storage, CPU, GPU, network and memory.
+    color1 = 'AD2C2C',
+    color2 = 'DCDCDC',
+    color3 = '222222',
+    color4 = '007FC5',
+    color5 = '76B900',
+    color6 = 'AF51A9',
+    color7 = 'FAFA00',
+
+    -- Desktop layer surface: no reserved space for tiled windows.
+    own_window = true,
+    own_window_type = 'desktop',
+    own_window_hints = 'below,sticky,skip_taskbar,skip_pager',
+    own_window_color = '#B3444444', -- AARRGGBB; approximately 70% opacity.
+    border_inner_margin = 18,
+    border_outer_margin = 0,
+    draw_shades = false,
+    draw_outline = false,
+    draw_borders = false,
+    draw_graph_borders = false,
+    default_bar_height = 5,
+    default_bar_width = 0,
+    use_spacer = 'none',
+}
+
+-- Monitoring sections -------------------------------------------------------
+-- The Lua below assembles conky.text once at configuration load. All periodic
+-- monitoring uses native Conky objects, including the NVML GPU queries.
+
+local cpu_section = [[
+${font DejaVu Sans Mono:bold:size=13}${color1}${nodename}${font}${color}
+${color1}Kernel ${alignr}${kernel}
+Uptime${alignr}${uptime_short}${color}
+${color1}${hr 1}${color}
+
+${voffset 5}${color4}CPU${alignr}${cpu cpu0}%
+${cpubar cpu0 5,0}
+Core 1 frequency${alignr}${freq_g 1} GHz]]
+
+if cpu_temperature_sensor then
+    cpu_section = cpu_section .. '\nTemperature${alignr}${hwmon '
+        .. cpu_temperature_sensor .. '} C'
+end
+
+cpu_section = cpu_section .. '\n' .. [[
+Load (1/5/15m)${alignr}${loadavg 1}/${loadavg 2}/${loadavg 3}${color}
+${cpugraph cpu0 30,0 0071C5 003B66 -t}
+
+${color4}TOP PROCESSES (CPU)
+${top name 1}${alignr}${top cpu 1}%
+${top name 2}${alignr}${top cpu 2}%
+${top name 3}${alignr}${top cpu 3}%
+${top name 4}${alignr}${top cpu 4}%
+${top name 5}${alignr}${top cpu 5}%${color}]]
+
+local sections = { cpu_section, [[
+${voffset 7}${color7}MEMORY${alignr}${memperc}%
+${membar 5,0}
+RAM${alignr}${mem} / ${memmax}
+Swap${alignr}${swap} / ${swapmax}${color}]] }
+
+if show_nvidia then
+    -- NVML uses metric-first bar/graph syntax, with the GPU selector last.
+    -- Memory utilization here is allocated VRAM, not memory bandwidth usage.
+    -- Some metrics (such as power draw) depend on GPU and driver support.
+    local gpu_section = [[
+${voffset 7}${color5}NVIDIA GPU${alignr}${nvidia gpuutil @GPU@}%
+${nvidia modelname @GPU@}
+${nvidiabar gpuutil 5,0 @GPU@}
+Driver${alignr}${nvidia driverversion @GPU@}
+Temperature${alignr}${nvidia gputemp @GPU@} C
+Frequency${alignr}${nvidia gpufreq @GPU@} MHz${color}
+${nvidiagraph gpuutil 30,0 76B900 76B900 100 -t @GPU@}
+${color5}VRAM${alignr}${nvidia memused @GPU@} / ${nvidia memmax @GPU@}
+${nvidiabar memutil 5,0 @GPU@}
+Power draw${alignr}${nvidia powerinstant @GPU@} W${color}]]
+    gpu_section = gpu_section:gsub('@GPU@', function() return gpu_selector end)
+    sections[#sections + 1] = gpu_section
+end
+
+local storage_section = [[
+${voffset 7}${color2}STORAGE
+Read${alignr}${diskio_read}/s
+Write${alignr}${diskio_write}/s
+/ ${alignr}${fs_used_perc /}% of ${fs_size /}
+${fs_bar 5,0 /}]]
+
+-- Only display additional file systems while they are mounted.
+for _, mount in ipairs(extra_mounts) do
+    local entry = [[
+${if_mounted @MOUNT@}@MOUNT@${alignr}${fs_used_perc @MOUNT@}% of ${fs_size @MOUNT@}
+${fs_bar 5,0 @MOUNT@}
+${endif}]]
+    entry = entry:gsub('@MOUNT@', function() return mount end)
+    storage_section = storage_section .. '\n' .. entry
+end
+sections[#sections + 1] = storage_section .. '${color}'
+
+local network_section = [[
+${voffset 7}${color6}NETWORK
+@NET_LABEL@
+Local IP${alignr}${addr @NET@}
+Download${alignr}${downspeed @NET@}/s
+${downspeedgraph @NET@ 30,0 AF51A9 AF51A9 -t}
+Upload${alignr}${upspeed @NET@}/s
+${upspeedgraph @NET@ 30,0 AF51A9 AF51A9 -t}${color}]]
+
+if network_interface == '$gw_iface' then
+    -- The objects bind to the default-route interface at parse time, so
+    -- label the mode rather than showing a potentially changing interface.
+    network_section = network_section:gsub('@NET_LABEL@', 'Default-route interface')
+else
+    network_section = network_section:gsub('@NET_LABEL@', function()
+        return 'Interface: ' .. network_interface
+    end)
+end
+network_section = network_section:gsub('@NET@', function() return network_interface end)
+sections[#sections + 1] = network_section
+
+conky.text = table.concat(sections, '\n\n')

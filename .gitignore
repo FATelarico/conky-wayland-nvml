@@ -6,6 +6,7 @@ patches/
 doc/conky.1
 README
 build*/
+packages/
 doc/*.html
 
 Makefile

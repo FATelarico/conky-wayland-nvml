@@ -26,6 +26,7 @@ done
 # instruction to install anything on the running system.
 cmake -S "$root_dir" -B "$build_dir" -G Ninja \
     -DCMAKE_BUILD_TYPE=MinSizeRel \
+    -DRELEASE=ON \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DLOCALE_DIR=/usr/share/locale \
     -DBUILD_WAYLAND=ON \

@@ -1,0 +1,99 @@
+# Adapted from the CI hygiene and Linux build/test jobs in upstream Conky v1.27.0:
+# https://github.com/brndnmtthws/conky/blob/v1.27.0/.github/workflows/ci.yaml
+name: Wayland / NVML CI
+
+on:
+  push:
+    branches:
+      - 'release/**'
+  pull_request:
+    branches:
+      - 'release/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci_hygiene:
+    name: CI hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Lint workflow
+        uses: docker://rhysd/actionlint:1.7.12
+        with:
+          args: -color .github/workflows/wayland-nvml.yaml
+      - name: ShellCheck packaging scripts
+        run: shellcheck packaging/build.sh packaging/package.sh
+
+  linux:
+    name: Debian Testing build, test and package (amd64)
+    needs: ci_hygiene
+    runs-on: ubuntu-latest
+    container: debian:testing
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      LC_ALL: C.UTF-8
+      JOBS: '2'
+    steps:
+      - name: Install dependencies
+        run: |
+          apt-get -o Acquire::Retries=3 -qq update
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+            ca-certificates git build-essential cmake ninja-build pkg-config \
+            gperf gettext liblua5.4-dev libcairo2-dev libpango1.0-dev \
+            libwayland-dev libwayland-bin wayland-protocols dpkg-dev \
+            python3 sway fonts-dejavu-core file
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: recursive
+          persist-credentials: false
+      - name: Compile
+        run: ./packaging/build.sh
+      - name: Enable upstream tests
+        # Keep the distribution build profile; only enable test targets.
+        run: |
+          cmake -S . -B build -DBUILD_TESTING=ON
+          cmake --build build --parallel "$JOBS"
+      - name: Test
+        # Upstream's headless Sway test skips root; container jobs run as root.
+        run: |
+          useradd --create-home --shell /bin/bash conky-ci
+          chown -R conky-ci:conky-ci build
+          runuser -u conky-ci -- ctest --test-dir build --output-on-failure --no-tests=error
+      - name: Validate example configuration
+        run: |
+          ./build/src/conky --version
+          ./build/src/conky --check-config -c config/conky.conf.example
+      - name: Package
+        run: ./packaging/package.sh
+      - name: Verify package
+        working-directory: packages
+        run: |
+          sha256sum -c ./*.deb.sha256
+          dpkg-deb -I ./*.deb
+          dpkg-deb -c ./*.deb
+      - name: Upload Debian package and checksum
+        uses: actions/upload-artifact@v7
+        with:
+          name: conky-wayland-nvml-debian-testing-amd64
+          path: |
+            packages/*.deb
+            packages/*.deb.sha256
+          if-no-files-found: error
+          compression-level: 0

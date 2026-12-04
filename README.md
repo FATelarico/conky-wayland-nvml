@@ -1,73 +1,110 @@
-[![CI](https://github.com/brndnmtthws/conky/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/brndnmtthws/conky/actions/workflows/ci.yaml)
+# Conky Wayland / NVML
 
-<p align="center"><img width="300" src="data/logo/conky-logotype-horizontal-violet.png"></p>
+An unofficial, lightweight build of [Conky](https://github.com/brndnmtthws/conky) for Debian for:
 
-**Conky** is a free, lightweight system monitor for X, Wayland (with caveats), and macOS that renders information on your desktop or outputs to the console, a file, or HTTP.
+1. native Wayland rendering; and
+2. Better GPU monitoring through NVIDIA Management Library (NVML).
 
-[📕 Documentation](https://conky.cc/) · [📖 Wiki](https://github.com/brndnmtthws/conky/wiki) · [📦 Latest Release](https://github.com/brndnmtthws/conky/releases/latest)
-
-## Install & Run
-
-Conky is available in most package managers (see [Installation](https://github.com/brndnmtthws/conky/wiki/Installation)). For the latest release, use the AppImage or Nix flake.
-
-### AppImage
-
-Download from [GitHub Releases](https://github.com/brndnmtthws/conky/releases/latest) (host runtime libraries may be required):
-
-```ShellSession
-chmod +x ./conky-*.AppImage        # make it executable
-./conky-*.AppImage -C > ~/.conkyrc # create a default config
-./conky-*.AppImage                 # run
-```
-
-### Nix Flake
-
-Available since v1.17.0 alongside the [nixpkgs package](https://github.com/NixOS/nixpkgs/blob/nixos-unstable/pkgs/os-specific/linux/conky/default.nix):
-
-```nix
-{
-  inputs = {
-    conky.url = "github:brndnmtthws/conky";
-  };
-}
-```
-
-Use `inputs.conky.packages.${system}.default` (`inputs.conky.packages.${system}.conky` for `<=v1.19.8`), or pin a tag via `github:brndnmtthws/conky?ref=refs/tags/v1.19.8`.
+This fork consists of a reproducible building and packaging configuration to install this version of Conky through `apt` rather than running the AppImage.
+It was developed for the COSMIC desktop environment, but it is not specific to it.
 
 ## Features
 
-- **300+ built-in objects**: OS stats (uname, uptime, CPU, memory, disk, `top`-like process stats, network), **IMAP/POP3** mail, and music players ([MPD][], [XMMS2][], [Audacious][]).
-- **Widgets & interactivity**: Text, progress bars, and graph widgets with custom fonts, colors, and [mouse events](https://github.com/brndnmtthws/conky/wiki/Mouse-Events).
-- **Extensibility**: Custom scripts and [**Lua**][luawiki] ([tutorial](https://github.com/brndnmtthws/conky/wiki#tutorial)) with [**Imlib2**][imlib2] and [**Cairo**][cairo] drawing bindings ([Lua docs](https://github.com/brndnmtthws/conky/wiki/Lua)).
-- **Cross-platform**: Linux, FreeBSD, OpenBSD, DragonFlyBSD, NetBSD, Solaris, Haiku, and macOS, plus [Docker images](https://hub.docker.com/r/brndnmtthws/conky/) (`amd64`, `armv7`, `aarch64`/`armv8`).
+- Native Wayland rendering, X11 support is disabled.
+- Desktop widgets use the Wayland layer-shell protocol.
+- Allows for explicit monitor selection on multi-monitor setups (current Debian-distributed package lacks this feature).
+- Native NVIDIA GPU monitoring through NVML (current Debian-distributed package relies on `XNVCtrl`).
+- Compatibility workaround for older temperature APIs in NVML.
+- Using shared system libraries and stripping some features, the executable is smaller than both the Debian-distributed package and the official AppImage.
+- A single-panel example configuration for CPU, GPU, memory, storage and network monitoring.
 
-[![screenshot](https://github.com/brndnmtthws/conky/wiki/configs/brenden/screenshot-thumb.png)](https://raw.github.com/wiki/brndnmtthws/conky/configs/brenden/screenshot.png)
-[![screenshot](https://github.com/brndnmtthws/conky/wiki/configs/ke49/screenshot-thumb.png)](https://raw.github.com/wiki/brndnmtthws/conky/configs/ke49/screenshot.png)
-[![screenshot](https://github.com/brndnmtthws/conky/wiki/configs/jc/screenshot-thumb.png)](https://raw.github.com/wiki/brndnmtthws/conky/configs/jc/screenshot.png)
 
-## Documentation
 
-- [**Reference Documentation**](https://conky.cc/) — config settings, objects, and Lua API
-- [**Conky Wiki**](https://github.com/brndnmtthws/conky/wiki) — [Installation](https://github.com/brndnmtthws/conky/wiki/Installation) · [Configuration Settings](https://github.com/brndnmtthws/conky/wiki/Configurations) · [Community Configs](https://github.com/brndnmtthws/conky/wiki/Community-Configurations) · [FAQ](https://github.com/brndnmtthws/conky/wiki/FAQ)
 
-## Development
+> [!NOTE]
+>
+> Instead of XZ, the `deb` file is packaged using zstd, thus requiring also `dpkg` v 1.21.18 or later.
 
-Bootstrap the toolchain with [mise](https://mise.jdx.dev/) (see [Contributing](https://github.com/brndnmtthws/conky/wiki/Contributing) for guidelines):
 
-```sh
-mise install && mise run doctor
-mise run configure && mise run build && mise run test
+
+
+## Compatibility
+
+The custom build has been build and ran on Debian Testing (arch: `amd64`) with COSMIC and a NVIDIA GeForce GPU.
+Other Wayland compositors supporting layer-shell should also work, but only KDE on Wayland was tested.
+
+The packaged executable depends on the system libraries and NVIDIA driver runtime.
+
+## Installation
+
+Download the appropriate `.deb` package from the
+[Releases](https://github.com/FATelarico/conky-wayland-nvml/releases) page.
+
+The packages are named:
+
+```text
+conky-wayland-nvml_<UPSTREAM_VERS>-1+wayland.nvml<BUILD_VERS>_amd64.deb
 ```
 
-## License & Support
+where:
 
-Conky is licensed under the [GNU GPLv3](LICENSE.md). See [LICENSE.BSD](LICENSE.BSD) for inherited Torsmo code and individual files for other exceptions.
+* `UPSTREAM_VERS` is the corresponding Conky version (e.g., 1.27.0);
+* `BUILD_VERS` is the number of the build ran against the upstream.
 
-Contributions are welcome ([Contributing guide](https://github.com/brndnmtthws/conky/wiki/Contributing)); consider sponsoring Conky's volunteer developers if you find it useful.
+From the directory containing the downloaded package, installation and verify:
 
-[mpd]: https://musicpd.org/
-[xmms2]: https://github.com/xmms2/wiki/wiki
-[audacious]: https://audacious-media-player.org/
-[luawiki]: https://en.wikipedia.org/wiki/Lua_%28programming_language%29
-[imlib2]: https://docs.enlightenment.org/api/imlib2/html/
-[cairo]: https://www.cairographics.org/
+```sh
+sudo apt install ./conky-wayland-nvml_*_amd64.deb
+conky --version
+conky --doctor
+```
+
+The package is intended to replace existing conflicting Conky packages (`conky-all`, `conky-cli`, and `conky-std`) installing executable at `/usr/bin/conky`.
+
+
+## Configuration
+
+The example configuration is maintained separately from the executable. To use it, run:
+
+```sh
+cp  config/conky.conf.example ~/.config/conky/conky_test.conf
+```
+
+
+
+
+> [!TIP]
+>
+> Remember, djust the network interface, temperature sensor, storage paths and monitor connector to match your system
+
+
+
+
+Start Conky using the configuration:
+
+```sh
+conky -c ~/.config/conky/conky_test.conf
+```
+
+To explicitly select a monitor, use its Wayland output name. For example:
+
+```sh
+conky --display HDMI-A-2 -c ~/.config/conky/conky.conf
+```
+
+For automatic startup, configuration details and troubleshooting, see the
+[complete setup guide](packaging/README.md).
+
+## Building and packaging
+
+For the build dependencies and the flags to enable older-API compatibility in NVML as well as CMake and CPack configuration see `packaging/REAMDE.md`.
+
+## Upstream and licensing
+
+This project is an unofficial fork of [`brndnmtthws/conky`](https://github.com/brndnmtthws/conky). It does not replace upstream Conky or the official Debian packages.
+
+The upsteam README remains available as `./README.upstream.md`, together with the associated license files (`LICENSE.md`, `LICENSE.BSD`) and the copyright notices (`AUTHORS`).
+The modified source and build instructions are maintained in this repository.
+
+Issues specific to this build or its packaging should be reported to this fork.
+General Conky issues should be reported to the upstream project as appropriate.

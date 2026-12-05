@@ -85,6 +85,8 @@ if [[ $binary_version =~ ^([0-9]+\.[0-9]+\.[0-9]+)-pre-([0-9a-fA-F]+)$ ]]; then
     [[ $snapshot == 1 ]] || fail "Development binary $binary_version: use --snapshot, or rebuild from the intended release source with RELEASE=ON."
     package_upstream_version="${BASH_REMATCH[1]}~pre+git.${BASH_REMATCH[2]}"
     extra_cpack_args+=(-D "CPACK_LOCAL_SNAPSHOT_VERSION=$package_upstream_version")
+elif [[ ! $binary_version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    fail "Invalid Conky binary version: $binary_version"
 elif [[ $snapshot == 1 ]]; then
     fail "--snapshot requires a Conky development version with a Git hash; found $binary_version."
 fi

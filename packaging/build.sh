@@ -25,6 +25,7 @@ done
 # /usr is the target prefix inside the eventual Debian package, not an
 # instruction to install anything on the running system.
 cmake -S "$root_dir" -B "$build_dir" -G Ninja \
+    -DRELEASE="${RELEASE:-ON}" \
     -DCMAKE_BUILD_TYPE=MinSizeRel \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DLOCALE_DIR=/usr/share/locale \

@@ -24,8 +24,7 @@ build_archive() (
     [[ -f $manifest ]] || fail "Missing manifest: $manifest"
     [[ ! -e $site_dir && ! -L $site_dir ]] || fail "Output already exists: $site_dir"
     mkdir -p -- "$site_dir/apt"
-    site_dir=$(cd -- "$site_dir" && pwd -P)
-    apt_dir="$site_dir/apt"
+    apt_dir=$(cd -- "$site_dir/apt" && pwd -P)
     pool="$apt_dir/pool/main/c/$package"
     index="$apt_dir/dists/$suite/main/binary-$arch"
     mkdir -p -- "$pool" "$index"

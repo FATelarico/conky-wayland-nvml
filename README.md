@@ -7,13 +7,15 @@
   <a href="https://fatelarico.eu/conky-wayland-nvml/apt/conky-wayland-nvml.asc" taget="_blank">
     <img src="https://img.shields.io/badge/GPG-Signed-lightblue?logo=gnuprivacyguard&labelColor=grey" alt="GPG signed repository" />
   </a>
-  <br />
+  </br>
   <a href="https://www.debian.org/devel/testing" taget="_blank">
     <img src="https://img.shields.io/badge/Channel-Testing-A80030?logo=debian&labelColor=grey" alt="Debian Testing" />
   </a>
   <a href="https://www.debian.org/ports/amd64/" taget="_blank">
     <img src="https://img.shields.io/badge/architecture-amd64-purple?labelColor=grey" alt="AMD64 architecture" />
   </a>
+
+[![CI](https://github.com/brndnmtthws/conky/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/brndnmtthws/conky/actions/workflows/ci.yaml)
 </div>
 
 </br><div align="center">

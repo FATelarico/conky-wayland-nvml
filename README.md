@@ -1,4 +1,10 @@
-# Conky Wayland / NVML
+# conky-wayland-nvml
+
+</br><div align="center">
+
+<img width="720" alt="Logo" src="https://github.com/user-attachments/assets/8e9ebd8d-4b92-4b65-8443-7b982b13ef63" />
+
+</div></br>
 
 An unofficial, lightweight build of [Conky](https://github.com/brndnmtthws/conky) for Debian for:
 

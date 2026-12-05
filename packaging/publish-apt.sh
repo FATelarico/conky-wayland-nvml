@@ -20,7 +20,7 @@ require_tools() {
 }
 
 build_archive() (
-    require_tools gh dpkg-deb sha256sum apt-ftparchive gzip date cmp
+    require_tools gh dpkg-deb sha256sum apt-ftparchive gzip date cmp dpkg
     [[ -f $manifest ]] || fail "Missing manifest: $manifest"
     [[ ! -e $site_dir && ! -L $site_dir ]] || fail "Output already exists: $site_dir"
     mkdir -p -- "$site_dir/apt"
@@ -31,7 +31,8 @@ build_archive() (
 
     work=$(mktemp -d)
     trap 'rm -rf -- "$work"' EXIT
-    count=0
+    count=
+    latest_version=''
     while read -r tag version digest extra || [[ -n ${tag:-} ]]; do
         [[ -z $tag || $tag == \#* ]] && continue
         [[ -z $extra ]] || fail "Unexpected manifest fields: $tag"
@@ -59,6 +60,10 @@ build_archive() (
         [[ $(dpkg-deb -f "$stage/$filename" Version) == "$version" ]] || fail "Unexpected package version: $tag"
         [[ $(dpkg-deb -f "$stage/$filename" Architecture) == "$arch" ]] || fail "Unexpected architecture: $tag"
         install -m 0644 -- "$stage/$filename" "$pool/$filename"
+        if [[ -z $latest_version ]] ||
+        dpkg --compare-versions "$version" gt "$latest_version"; then
+            latest_version="$version"
+        fi
         ((count += 1))
     done < "$manifest"
     ((count > 0)) || fail 'No approved packages in manifest.'
@@ -72,7 +77,7 @@ build_archive() (
         # Generate outside the dists tree so Release cannot hash itself.
         apt-ftparchive \
             -o 'APT::FTPArchive::Release::Origin=Conky Wayland NVML' \
-            -o 'APT::FTPArchive::Release::Label=Conky Wayland NVML' \
+            -o "APT::FTPArchive::Release::ValidTime=$((30 * 24 * 60 * 60))" \
             -o "APT::FTPArchive::Release::Suite=$suite" \
             -o "APT::FTPArchive::Release::Codename=$suite" \
             -o "APT::FTPArchive::Release::Architectures=$arch" \
@@ -83,6 +88,16 @@ build_archive() (
         grep -q '^Valid-Until:' "$work/Release" || fail 'Release metadata lacks expiry.'
         install -m 0644 "$work/Release" "dists/$suite/Release"
     )
+    # Generate a dynamic Shields.io badge for the latest APT package.
+    cat > "$apt_dir/badge.json" <<JSON
+{
+  "schemaVersion": 1,
+  "label": "apt",
+  "message": "$latest_version",
+  "color": "A81D33",
+  "namedLogo": "debian"
+}
+JSON
     cat > "$site_dir/index.html" <<'HTML'
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><title>Conky Wayland NVML APT archive</title>

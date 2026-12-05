@@ -1,5 +1,21 @@
 # conky-wayland-nvml
 
+<div align="right">
+  <a href="#installation">
+    <img src="https://img.shields.io/endpoint?url=https%3A%2F%2Ffatelarico.eu%2Fconky-wayland-nvml%2Fapt%2Fbadge.json" alt="APT package version" />
+  </a>
+  <a href="https://fatelarico.eu/conky-wayland-nvml/apt/conky-wayland-nvml.asc">
+    <img src="https://img.shields.io/badge/GPG-Signed-lightblue?logo=gnuprivacyguard&labelColor=grey" alt="GPG signed repository" />
+  </a>
+  <br />
+  <a href="https://www.debian.org/devel/testing">
+    <img src="https://img.shields.io/badge/Channel-Testing-A80030?logo=debian&labelColor=grey" alt="Debian Testing" />
+  </a>
+  <a href="https://www.debian.org/ports/amd64/">
+    <img src="https://img.shields.io/badge/architecture-amd64-purple?labelColor=grey" alt="AMD64 architecture" />
+  </a>
+</div>
+
 </br><div align="center">
 
 <img width="720" alt="Logo" src="https://github.com/user-attachments/assets/8e9ebd8d-4b92-4b65-8443-7b982b13ef63" />

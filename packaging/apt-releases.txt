@@ -1,0 +1,4 @@
+# Approved Debian Testing (amd64) packages. One row per published release asset:
+# GitHub release tag    Debian package version    SHA-256 of the .deb
+v1.27.0-wayland-nvml2 1.27.0-1+wayland.nvml2 054780c56c8da405832ec9b4bd6d4932317aaa475612def045fe5874457e842c
+v1.27.1-wayland-nvml1 1.27.1-1+wayland.nvml1 870d32a44bfad930c92e0a4714dae99ac46baae4669db583d1e985febc907ab3
